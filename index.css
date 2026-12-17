@@ -1,0 +1,147 @@
+/* VARIABLES DE COLOR Y DISEÑO */
+:root {
+    --color-primario: #e74c3c; /* Rojo */
+    --color-secundario: #; /* Negro puro para la barra de navegación y textos fuertes */
+    --color-fondo: #FFFFFF; /* Blanco puro para el fondo */
+    --sombra-tarjeta: 0 10px 30px rgba(0, 0, 0, 0.06);
+    --transicion: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+body {
+    font-family: 'Poppins', sans-serif;
+    background-color: var(--color-fondo);
+    color: #333;
+}
+
+/* NAVBAR */
+.navbar-custom {
+    background-color: var(--color-secundario) !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+/* SECCIÓN HERO (ENCABEZADO) */
+.hero-section {
+    background: var(--color-fondo); /* Fondo blanco puro */
+    color: var(--color-secundario); /* Texto en negro */
+    padding: 80px 0;
+    border-bottom: 5px solid var(--color-primario);
+}
+
+/* ESTILO DE LA IMAGEN DEL LOGO */
+.hero-logo {
+    max-width: 250px; /* Ajusta el tamaño según necesites */
+    background-color: white; /* Fondo blanco para que resalten los logos transparentes */
+    padding: 15px;
+    border-radius: 20px;
+    transition: var(--transicion);
+}
+
+.hero-logo:hover {
+    transform: scale(1.05);
+}
+
+/* CAJA DEL ESLOGAN */
+.slogan-box {
+    background: rgba(0, 0, 0, 0.05); /* Un gris muy sutil para resaltar sobre el blanco */
+    display: inline-block;
+    padding: 15px 30px;
+    border-radius: 50px;
+    backdrop-filter: blur(5px);
+    border: 1px solid rgba(0, 0, 0, 0.1); /* Borde ajustado para fondo claro */
+}
+
+/* TARJETAS DE SERVICIOS */
+.service-card {
+    background: #ffffff;
+    border-radius: 20px;
+    border: none;
+    box-shadow: var(--sombra-tarjeta);
+    transition: var(--transicion);
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+}
+
+.service-card:hover {
+    transform: translateY(-12px);
+    box-shadow: 0 15px 35px rgba(231, 76, 60, 0.15);
+}
+
+/* LÍNEA SUPERIOR DE LA TARJETA (Usa el color del servicio) */
+.service-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background: var(--tema-color, var(--color-primario));
+    transform: scaleX(0);
+    transition: transform 0.4s ease;
+    transform-origin: left;
+    z-index: 2;
+}
+
+.service-card:hover::before {
+    transform: scaleX(1);
+}
+
+/* ICONOS DE LAS TARJETAS (Usa el color del servicio) */
+.icon-wrapper {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--tema-bg, rgba(231, 76, 60, 0.08));
+    color: var(--tema-color, var(--color-primario));
+    font-size: 2.3rem;
+    transition: var(--transicion);
+}
+
+.service-card:hover .icon-wrapper {
+    background: var(--tema-color, var(--color-primario));
+    color: white;
+    transform: rotate(8deg) scale(1.05);
+}
+
+.service-link {
+    text-decoration: none;
+}
+
+/* TEXTO "VER DETALLES" (Usa el color del servicio) */
+.texto-tema {
+    color: var(--tema-color, var(--color-primario)) !important;
+}
+
+/* Estilo base para botones flotantes */
+.whatsapp-float, .facebook-float {
+    position: fixed;
+    right: 20px;
+    width: 60px;
+    height: 60px;
+    border-radius: 50px;
+    text-align: center;
+    font-size: 30px;
+    color: #FFF;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+}
+
+/* Posición WhatsApp */
+.whatsapp-float {
+    bottom: 100px; /* Separado del borde inferior */
+    background-color: #25d366;
+}
+
+/* Posición Facebook */
+.facebook-float {
+    bottom: 20px; /* Más cerca del borde inferior */
+    background-color: #1877f2; /* Color oficial de Facebook */
+}

@@ -1,0 +1,83 @@
+/* DISEÑO EXCLUSIVO PARA LAS PÁGINAS DE CADA SERVICIO */
+
+body {
+    background-color: #f8f9fa;
+}
+
+/* Encabezado dinámico. Usa la variable --bg-servicio asignada en el HTML */
+.hero-servicio {
+    background: linear-gradient(135deg, var(--bg-servicio) 0%, #1a252f 150%);
+    padding: 80px 0 60px 0;
+    box-shadow: inset 0 -10px 20px rgba(0,0,0,0.1);
+}
+
+.hero-servicio h1 {
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    letter-spacing: 2px;
+}
+
+/* Efecto en la caja principal de texto */
+.content-box {
+    transition: box-shadow 0.3s ease;
+}
+
+.content-box:hover {
+    box-shadow: 0 15px 30px rgba(0,0,0,0.05) !important;
+}
+
+/* Caja de Garantía / Alerta */
+.alert-custom {
+    background-color: rgba(0, 0, 0, 0.02);
+    border-left: 5px solid var(--bg-servicio) !important;
+}
+
+/* Diseño moderno del acordeón (Preguntas Frecuentes) */
+.custom-accordion .accordion-item {
+    border: none;
+    margin-bottom: 15px;
+    border-radius: 10px !important;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.custom-accordion .accordion-button {
+    background-color: #ffffff;
+    font-weight: 600;
+    color: #333;
+    padding: 18px 20px;
+    box-shadow: none !important;
+}
+
+.custom-accordion .accordion-button:not(.collapsed) {
+    background-color: rgba(0, 0, 0, 0.02);
+    color: var(--bg-servicio);
+}
+
+.custom-accordion .accordion-button::after {
+    filter: grayscale(100%);
+    opacity: 0.5;
+}
+
+.custom-accordion .accordion-button:not(.collapsed)::after {
+    filter: none;
+    opacity: 1;
+}
+
+.custom-accordion .accordion-body {
+    background-color: #ffffff;
+    padding: 0 20px 20px 20px;
+}
+
+/* BARRA LATERAL PEGAJOSA (Sticky Sidebar) */
+/* Esto hace que la columna derecha te siga al hacer scroll hacia abajo */
+@media (min-width: 992px) {
+    .sticky-sidebar {
+        position: sticky;
+        top: 100px; /* Espacio desde arriba (respeta el navbar) */
+        z-index: 10;
+    }
+}
+
+.sticky-sidebar .list-group-item {
+    background-color: transparent;
+}

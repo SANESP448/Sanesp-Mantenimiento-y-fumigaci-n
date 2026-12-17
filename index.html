@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SANESP | Mantenimiento, Fumigación y Remodelaciones</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="index.css">
+
+    <style>
+        /* Estilos base para animaciones 2D/3D sin romper index.css */
+        .sanesp-3d-tilt {
+            transform-style: preserve-3d;
+            transition: transform 0.14s ease-out, box-shadow 0.25s ease;
+            will-change: transform;
+            touch-action: manipulation;
+        }
+
+        .sanesp-3d-parallax {
+            transform-style: preserve-3d;
+            will-change: transform;
+            transition: transform 0.16s ease-out;
+        }
+
+        .sanesp-reveal-2d {
+            opacity: 0;
+            transform: translateY(24px) scale(0.98);
+            transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .sanesp-reveal-2d.is-visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        .sanesp-filter-btn.active {
+            background-color: #dc3545 !important;
+            border-color: #dc3545 !important;
+            color: #fff !important;
+        }
+
+        /* Canvas 2D ambiental detrás del contenido */
+        #sanesp-canvas-2d {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.45;
+        }
+
+        /* Capa de insectos interactivos 2D */
+        #sanesp-pest-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 95;
+            overflow: hidden;
+        }
+
+        .sanesp-pest {
+            position: fixed;
+            pointer-events: auto;
+            cursor: crosshair;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            transform-origin: center center;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+            transition: filter 0.2s ease, opacity 0.5s ease;
+        }
+
+        .sanesp-pest:hover {
+            filter: drop-shadow(0 6px 10px rgba(220, 53, 69, 0.6));
+        }
+
+        .sanesp-pest.is-dead {
+            pointer-events: none;
+            filter: grayscale(0.45) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+        }
+
+        @keyframes pestLegLeft {
+            0%, 100% { transform: rotate(-18deg); }
+            50% { transform: rotate(22deg); }
+        }
+
+        @keyframes pestLegRight {
+            0%, 100% { transform: rotate(18deg); }
+            50% { transform: rotate(-22deg); }
+        }
+
+        @keyframes flyWingFlap {
+            0%, 100% { transform: rotate(-14deg) scaleY(1); }
+            50% { transform: rotate(18deg) scaleY(0.75); }
+        }
+
+        .pest-leg-l {
+            transform-box: fill-box;
+            transform-origin: 100% 50%;
+            animation: pestLegLeft 0.16s infinite ease-in-out;
+        }
+
+        .pest-leg-r {
+            transform-box: fill-box;
+            transform-origin: 0% 50%;
+            animation: pestLegRight 0.16s infinite ease-in-out;
+        }
+
+        .fly-wing {
+            transform-box: fill-box;
+            transform-origin: 50% 100%;
+            animation: flyWingFlap 0.08s infinite ease-in-out;
+        }
+
+        .is-dead .pest-leg-l,
+        .is-dead .pest-leg-r,
+        .is-dead .fly-wing {
+            animation: none;
+        }
+
+        .sanesp-exterm-badge {
+            position: fixed;
+            pointer-events: none;
+            z-index: 105;
+            background: rgba(26, 37, 47, 0.96);
+            color: #fff;
+            border-left: 4px solid #dc3545;
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+            transform: translate(-50%, -50%);
+            animation: sanespPopFade 1.35s forwards ease-out;
+            white-space: nowrap;
+        }
+
+        @keyframes sanespPopFade {
+            0% { opacity: 0; transform: translate(-50%, -20%) scale(0.82); }
+            18% { opacity: 1; transform: translate(-50%, -65%) scale(1.04); }
+            100% { opacity: 0; transform: translate(-50%, -135%) scale(0.95); }
+        }
+
+        /* Guía clara y control de encendido/apagado para el cliente */
+        #sanesp-pest-control-bar {
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            z-index: 100;
+            max-width: 340px;
+            background: rgba(26, 37, 47, 0.95);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 12px 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+        }
+
+        #sanesp-pest-guide-text {
+            font-size: 11.5px;
+            line-height: 1.35;
+            color: rgba(255, 255, 255, 0.85);
+            margin-top: 8px;
+        }
+
+        /* Ajustes específicos para teléfonos */
+        @media (max-width: 575.98px) {
+            #sanesp-pest-control-bar {
+                left: 12px;
+                right: 12px;
+                bottom: 92px;
+                max-width: none;
+                padding: 10px 12px;
+            }
+            #sanesp-pest-guide-text {
+                font-size: 11px;
+                margin-top: 6px;
+            }
+            .hero-section h1.display-3 {
+                font-size: 2.35rem;
+            }
+            .sanesp-3d-tilt:hover {
+                transform: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="sanesp-canvas-2d"></canvas>
+<div id="sanesp-pest-layer" aria-hidden="true"></div>
+
+<!-- Control y guía clara para el cliente -->
+<div id="sanesp-pest-control-bar" role="region" aria-label="Control de insectos interactivos">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+        <span class="small fw-bold"><i class="bi bi-shield-exclamation text-danger me-1"></i> Demo Fumigación 2D</span>
+        <button type="button" id="sanesp-pest-toggle" class="btn btn-danger btn-sm rounded-pill px-3 py-1 fw-bold">
+            <i class="bi bi-power me-1"></i> <span id="sanesp-pest-toggle-label">Apagar insectos</span>
+        </button>
+    </div>
+    <div id="sanesp-pest-guide-text">
+        <strong>Cómo jugar / matar insectos:</strong> Toca o haz clic sobre la <strong>cucaracha</strong>, la <strong>mosca</strong> o la <strong>araña</strong> para eliminarla. Si no quieres ver insectos, presiona <strong>Apagar insectos</strong>.
+    </div>
+</div>
+
+<a href="https://wa.me/526642604379" class="whatsapp-float" target="_blank" aria-label="WhatsApp SANESP">
+    <i class="bi bi-whatsapp"></i>
+</a>
+<a href="https://www.facebook.com/share/1CxvhkAz3T/" class="facebook-float" target="_blank" aria-label="Facebook SANESP">
+    <i class="bi bi-facebook"></i>
+</a>
+
+<!-- Barra de navegación -->
+<nav class="navbar navbar-expand-lg navbar-dark shadow-sm sticky-top py-3" style="background-color: #1a252f;">
+    <div class="container">
+        <a class="navbar-brand fs-3 text-white" href="index.html">
+            <strong>SANESP</strong>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Alternar navegación">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto align-items-lg-center fw-bold gap-1 gap-lg-0">
+                <li class="nav-item"><a class="nav-link active text-white" href="index.html">Inicio</a></li>
+                <li class="nav-item"><a class="nav-link text-white-50" href="index.html#servicios">Servicios</a></li>
+                <li class="nav-item"><a class="nav-link text-white-50" href="#proceso">Cómo Trabajamos</a></li>
+                <li class="nav-item"><a class="nav-link text-white-50" href="nosotros.html">¿Por qué nosotros?</a></li>
+                <li class="nav-item"><a class="nav-link text-white-50" href="juego.html">Te gustaría jugar nuestro juego?</a></li>
+                <li class="nav-item mt-2 mt-lg-0">
+                    <a class="btn btn-danger ms-lg-4 rounded-pill px-4 shadow-sm w-100 w-lg-auto" href="https://wa.me/526642604379">
+                        <i class="bi bi-whatsapp"></i> 664 260 43 79
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<header id="inicio" class="hero-section text-center">
+    <div class="container">
+        <h1 class="display-3 fw-bold mb-3 text-dark sanesp-3d-parallax" data-depth="12">SANESP</h1>
+        <h2 class="h4 text-secondary fw-light mb-4">Servicios Integrales de Mantenimiento, Construcción y Emergencias las 24 Horas.</h2>
+        <h3 class="h5 text-muted mb-4">Técnico en Mantenimiento Edgar Sánchez</h3>
+
+        <div class="my-4">
+            <img src="SANESP.jpg" alt="Logo SANESP" class="hero-logo img-fluid rounded-4 shadow-lg sanesp-3d-tilt">
+        </div>
+
+        <div class="slogan-box mb-5 mt-2 sanesp-3d-parallax" data-depth="8">
+            <h5 class="text-dark mb-0 fw-bold"><i class="bi bi-tools text-danger"></i> "Nosotros no controlamos, nosotros exterminamos"</h5>
+        </div>
+
+        <p class="lead text-secondary opacity-75">Soluciones rápidas y efectivas para hogares y negocios en todo Tijuana.</p>
+
+        <div class="d-flex flex-column flex-sm-row justify-content-center gap-3 mt-4">
+            <a href="https://wa.me/526642604379" class="btn btn-danger btn-lg rounded-pill px-4 px-sm-5 py-3 shadow w-100 w-sm-auto">Hablar con el Técnico</a>
+            <a href="tel:6642604379" class="btn btn-outline-dark btn-lg rounded-pill px-4 py-3 w-100 w-sm-auto"><i class="bi bi-telephone-fill"></i> Llamar Ahora</a>
+        </div>
+    </div>
+</header>
+
+<section class="py-4 bg-white shadow-sm position-relative" style="z-index: 10;">
+    <div class="container">
+        <div class="row text-center g-3">
+            <div class="col-6 col-md-3">
+                <i class="bi bi-shield-check text-danger fs-1"></i>
+                <p class="small mb-0 fw-bold text-dark mt-2">Trabajo Garantizado</p>
+            </div>
+            <div class="col-6 col-md-3">
+                <i class="bi bi-clock-history text-danger fs-1"></i>
+                <p class="small mb-0 fw-bold text-dark mt-2">Atención 24/7</p>
+            </div>
+            <div class="col-6 col-md-3">
+                <i class="bi bi-person-badge text-danger fs-1"></i>
+                <p class="small mb-0 fw-bold text-dark mt-2">Técnicos Expertos</p>
+            </div>
+            <div class="col-6 col-md-3">
+                <i class="bi bi-geo-alt-fill text-danger fs-1"></i>
+                <p class="small mb-0 fw-bold text-dark mt-2">Servicio en Tijuana</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="servicios" class="py-5 bg-light position-relative" style="z-index: 2;">
+    <div class="container text-center py-3 py-md-4">
+        <span class="text-danger fw-bold text-uppercase tracking-wider">Nuestro Catálogo</span>
+        <h2 class="mb-3 fw-bold text-dark display-5">Servicios Integrales SANESP</h2>
+        <p class="text-muted mb-4 lead">Contamos con personal altamente capacitado para resolver cualquier necesidad en tu propiedad.</p>
+
+        <!-- Botones interactivos de filtro -->
+        <div class="d-flex justify-content-center flex-wrap gap-2 mb-5" id="filtro-servicios">
+            <button type="button" class="btn btn-outline-dark rounded-pill px-4 sanesp-filter-btn active" data-categoria="todos">Todos</button>
+            <button type="button" class="btn btn-outline-dark rounded-pill px-4 sanesp-filter-btn" data-categoria="emergencia">Fumigación y 24/7</button>
+            <button type="button" class="btn btn-outline-dark rounded-pill px-4 sanesp-filter-btn" data-categoria="obra">Construcción y Acabados</button>
+        </div>
+
+        <div class="row g-4" id="lista-servicios">
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="emergencia" style="--tema-color: #dc3545; --tema-bg: rgba(220, 53, 69, 0.1);">
+                <a href="fumigacion.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-bug-fill"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">Fumigación</h4>
+                            <p class="card-text text-muted small">Exterminación total de plagas con métodos efectivos y seguros para su familia.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="emergencia" style="--tema-color: #0dcaf0; --tema-bg: rgba(13, 202, 240, 0.1);">
+                <a href="plomeria.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-droplet-fill"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">Plomería</h4>
+                            <p class="card-text text-muted small">Mantenimiento correctivo de tuberías, fugas y desazolve disponible 24 horas.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="obra" style="--tema-color: #fd7e14; --tema-bg: rgba(253, 126, 20, 0.1);">
+                <a href="construccion.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-bricks"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">Construcción</h4>
+                            <p class="card-text text-muted small">Cimentaciones, bardas y obra civil con la mejor calidad y materiales estructurales.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="obra" style="--tema-color: #20c997; --tema-bg: rgba(32, 201, 151, 0.1);">
+                <a href="lozeta.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-grid-3x3-gap-fill"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">Instalación de Lozeta</h4>
+                            <p class="card-text text-muted small">Colocación experta de pisos y azulejos con niveles perfectos para renovar espacios.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="obra" style="--tema-color: #6f42c1; --tema-bg: rgba(111, 66, 193, 0.1);">
+                <a href="tablaroca.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-layers-fill"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">TablaRoca</h4>
+                            <p class="card-text text-muted small">Diseño de muros divisorios, plafones y estructuras ligeras con acabados limpios.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="obra" style="--tema-color: #d63384; --tema-bg: rgba(214, 51, 132, 0.1);">
+                <a href="pintura.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-paint-bucket"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">Pintura Profesional</h4>
+                            <p class="card-text text-muted small">Acabados estéticos para interiores y fachadas con protección impermeabilizante.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="obra" style="--tema-color: #6c757d; --tema-bg: rgba(108, 117, 125, 0.1);">
+                <a href="herreria.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-hammer"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">Soldadura y Herrería</h4>
+                            <p class="card-text text-muted small">Fabricación y reparación de estructuras metálicas, portones y rejas de seguridad.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="emergencia" style="--tema-color: #0d6efd; --tema-bg: rgba(13, 110, 253, 0.1);">
+                <a href="electricidad.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-lightning-charge-fill"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">Electricidad</h4>
+                            <p class="card-text text-muted small">Instalaciones seguras, reparación de cortos circuitos y cableado residencial general.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4 sanesp-reveal-2d" data-categoria="obra" style="--tema-color: #198754; --tema-bg: rgba(25, 135, 84, 0.1);">
+                <a href="remodelaciones.html" class="service-link text-decoration-none">
+                    <div class="card service-card p-4 h-100 sanesp-3d-tilt">
+                        <div class="card-body">
+                            <div class="icon-wrapper"><i class="bi bi-house-gear-fill"></i></div>
+                            <h4 class="card-title fw-bold text-dark mb-3">Remodelaciones</h4>
+                            <p class="card-text text-muted small">Transformación integral de interiores. Renovamos baños y cocinas a tu presupuesto.</p>
+                            <span class="texto-tema fw-bold small mt-3 d-inline-block">Ver detalles <i class="bi bi-arrow-right"></i></span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="py-5 bg-white position-relative" style="z-index: 2;">
+    <div class="container py-3 py-md-4">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6 sanesp-reveal-2d">
+                <span class="text-danger fw-bold text-uppercase tracking-wider">Sobre la Empresa</span>
+                <h2 class="fw-bold mb-4 mt-2 display-6">Trayectoria y Calidad en cada Obra</h2>
+                <p class="text-secondary lead mb-4">
+                    Somos una empresa local de Tijuana dedicada a la preservación, mejora y construcción de su entorno. Sabemos que su propiedad es su mayor inversión, por eso la tratamos con el respeto y la profesionalidad que merece.
+                </p>
+
+                <div class="row g-4 mt-2">
+                    <div class="col-sm-6 d-flex">
+                        <div class="me-3 text-danger fs-2"><i class="bi bi-award-fill"></i></div>
+                        <div>
+                            <h5 class="fw-bold mb-1">Experiencia Comprobada</h5>
+                            <p class="text-muted small">Más de 15 años resolviendo problemas complejos de mantenimiento.</p>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 d-flex">
+                        <div class="me-3 text-danger fs-2"><i class="bi bi-clipboard2-check-fill"></i></div>
+                        <div>
+                            <h5 class="fw-bold mb-1">Presupuestos Claros</h5>
+                            <p class="text-muted small">Cotizaciones desglosadas sin letras pequeñas ni sorpresas al final.</p>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 d-flex">
+                        <div class="me-3 text-danger fs-2"><i class="bi bi-people-fill"></i></div>
+                        <div>
+                            <h5 class="fw-bold mb-1">Equipo Familiar</h5>
+                            <p class="text-muted small">Un trato directo, honesto y cercano por parte de Edgar Sánchez y su equipo.</p>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 d-flex">
+                        <div class="me-3 text-danger fs-2"><i class="bi bi-lightning-fill"></i></div>
+                        <div>
+                            <h5 class="fw-bold mb-1">Respuesta Rápida</h5>
+                            <p class="text-muted small">Equipados para emergencias eléctricas y de plomería las 24 horas.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6 text-center sanesp-reveal-2d">
+                <div class="position-relative d-inline-block">
+                    <img src="servicios.jpeg" alt="Trabajo SANESP" class="img-fluid rounded-4 shadow-lg sanesp-3d-tilt">
+
+                    <div class="position-absolute bg-danger text-white py-2 px-4 rounded-pill shadow-lg" style="bottom: -15px; left: 50%; transform: translateX(-50%); white-space: nowrap;">
+                        <span class="fw-bold mb-0 fs-6"><i class="bi bi-award-fill me-1"></i> 15+ Años de Experiencia</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="proceso" class="py-5 bg-light position-relative" style="z-index: 2;">
+    <div class="container text-center py-3 py-md-4">
+        <h2 class="mb-5 fw-bold text-dark">Nuestro Proceso en 4 Pasos</h2>
+
+        <div class="row g-4 position-relative">
+            <div class="col-12 col-sm-6 col-md-3 sanesp-reveal-2d">
+                <div class="p-4 bg-white rounded-4 shadow-sm h-100 position-relative">
+                    <div class="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 70px; height: 70px; font-size: 30px;">
+                        <i class="bi bi-telephone-inbound"></i>
+                    </div>
+                    <h5 class="fw-bold">1. Contacto</h5>
+                    <p class="text-muted small">Llámanos o envíanos un WhatsApp explicando el servicio que necesitas o tu emergencia.</p>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 sanesp-reveal-2d">
+                <div class="p-4 bg-white rounded-4 shadow-sm h-100">
+                    <div class="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 70px; height: 70px; font-size: 30px;">
+                        <i class="bi bi-search"></i>
+                    </div>
+                    <h5 class="fw-bold">2. Visita Técnica</h5>
+                    <p class="text-muted small">Acudimos a tu domicilio en Tijuana para evaluar el área y tomar medidas exactas (dependiendo del servicio solicitado).</p>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 sanesp-reveal-2d">
+                <div class="p-4 bg-white rounded-4 shadow-sm h-100">
+                    <div class="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 70px; height: 70px; font-size: 30px;">
+                        <i class="bi bi-file-earmark-text"></i>
+                    </div>
+                    <h5 class="fw-bold">3. Presupuesto</h5>
+                    <p class="text-muted small">Te entregamos una cotización clara y honesta, detallando materiales y mano de obra.</p>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 sanesp-reveal-2d">
+                <div class="p-4 bg-white rounded-4 shadow-sm h-100">
+                    <div class="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 70px; height: 70px; font-size: 30px;">
+                        <i class="bi bi-check-all"></i>
+                    </div>
+                    <h5 class="fw-bold">4. Ejecución</h5>
+                    <p class="text-muted small">Realizamos el trabajo con limpieza y profesionalismo, entregando en el tiempo acordado.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="py-5 bg-dark text-white text-center position-relative" style="z-index: 2;">
+    <div class="container py-3 py-md-4">
+        <span class="text-danger fw-bold text-uppercase tracking-wider">Testimonios</span>
+        <h2 class="fw-bold mb-5">Lo que dicen nuestros clientes</h2>
+        <div class="row g-4">
+            <div class="col-12 col-md-4 sanesp-reveal-2d">
+                <div class="p-4 bg-secondary bg-opacity-25 rounded-4 h-100 border border-secondary border-opacity-50 position-relative">
+                    <i class="bi bi-quote position-absolute top-0 start-0 text-white opacity-25" style="font-size: 60px; transform: translate(10px, -10px);"></i>
+                    <div class="text-warning mb-3">
+                        <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i>
+                    </div>
+                    <p class="small fst-italic">"Excelente servicio de fumigación. SANESP fue el único que lo solucionó de raíz. Muy puntuales y limpios al trabajar."</p>
+                    <footer class="blockquote-footer text-danger mt-3 fw-bold">Juan P. <cite title="Source Title">Tijuana</cite></footer>
+                </div>
+            </div>
+            <div class="col-12 col-md-4 sanesp-reveal-2d">
+                <div class="p-4 bg-secondary bg-opacity-25 rounded-4 h-100 border border-secondary border-opacity-50 position-relative">
+                    <i class="bi bi-quote position-absolute top-0 start-0 text-white opacity-25" style="font-size: 60px; transform: translate(10px, -10px);"></i>
+                    <div class="text-warning mb-3">
+                        <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i>
+                    </div>
+                    <p class="small fst-italic">"Vinieron de madrugada a arreglar una fuga severa y el precio fue muy justo. Nos salvaron de una inundación segura."</p>
+                    <footer class="blockquote-footer text-danger mt-3 fw-bold">María L. <cite title="Source Title">Tijuana</cite></footer>
+                </div>
+            </div>
+            <div class="col-12 col-md-4 sanesp-reveal-2d">
+                <div class="p-4 bg-secondary bg-opacity-25 rounded-4 h-100 border border-secondary border-opacity-50 position-relative">
+                    <i class="bi bi-quote position-absolute top-0 start-0 text-white opacity-25" style="font-size: 60px; transform: translate(10px, -10px);"></i>
+                    <div class="text-warning mb-3">
+                        <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i> <i class="bi bi-star-fill"></i>
+                    </div>
+                    <p class="small fst-italic">"Hicieron la remodelación completa de mi cocina. Muy detallistas con la lozeta y cumplieron perfectamente con los tiempos."</p>
+                    <footer class="blockquote-footer text-danger mt-3 fw-bold">Roberto G. <cite title="Source Title">Tijuana</cite></footer>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="py-5 position-relative" style="background: linear-gradient(135deg, var(--color-primario) 0%, #c0392b 100%); color: white; z-index: 2;">
+    <div class="container text-center py-3 py-md-4">
+        <h2 class="fw-bold mb-3 display-6">¿Tienes un proyecto en mente o una emergencia?</h2>
+        <p class="lead mb-4 opacity-75">No dejes que el problema crezca. Contáctanos hoy mismo y recibe atención profesional.</p>
+        <div class="d-flex flex-column flex-sm-row justify-content-center gap-3">
+            <a href="https://wa.me/526642604379" class="btn btn-dark btn-lg rounded-pill px-4 px-sm-5 py-3 shadow w-100 w-sm-auto">
+                <i class="bi bi-whatsapp me-2"></i> Enviar Mensaje
+            </a>
+            <a href="tel:6642604379" class="btn btn-outline-light btn-lg rounded-pill px-4 px-sm-5 py-3 w-100 w-sm-auto">
+                <i class="bi bi-telephone me-2"></i> 664 260 43 79
+            </a>
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 text-center text-muted position-relative" style="background-color: #1a252f; z-index: 2;">
+    <div class="container">
+        <div class="mb-3">
+            <a href="https://wa.me/526642604379" class="text-muted text-decoration-none mx-2 fs-5"><i class="bi bi-facebook"></i></a>
+            <a href="https://wa.me/526642604379" class="text-muted text-decoration-none mx-2 fs-5"><i class="bi bi-instagram"></i></a>
+            <a href="https://wa.me/526642604379" class="text-muted text-decoration-none mx-2 fs-5"><i class="bi bi-envelope-fill"></i></a>
+        </div>
+        <p class="mb-0 text-white-50">&copy; 2026 SANESP - Mantenimiento y Múltiples Servicios Profesionales. Tijuana, Baja California.</p>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const isSmallScreen = () => window.innerWidth < 768;
+        const pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+
+        window.addEventListener("pointermove", (e) => {
+            pointer.x = e.clientX;
+            pointer.y = e.clientY;
+        }, { passive: true });
+
+        // 1. Animación 2D de entrada al hacer scroll
+        const revealElements = document.querySelectorAll(".sanesp-reveal-2d");
+
+        function revealVisibleElements() {
+            const triggerBottom = window.innerHeight * 0.92;
+            revealElements.forEach((el) => {
+                if (el.classList.contains("is-visible")) return;
+                const rect = el.getBoundingClientRect();
+                if (rect.top <= triggerBottom) {
+                    el.classList.add("is-visible");
+                }
+            });
+        }
+
+        window.addEventListener("scroll", revealVisibleElements, { passive: true });
+        revealVisibleElements();
+
+        // 2. Filtro interactivo de servicios
+        const filterButtons = document.querySelectorAll(".sanesp-filter-btn");
+        const serviceCards = document.querySelectorAll("#lista-servicios > [data-categoria]");
+
+        filterButtons.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                filterButtons.forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+
+                const cat = btn.dataset.categoria;
+                serviceCards.forEach((col) => {
+                    const match = cat === "todos" || col.dataset.categoria === cat;
+                    col.classList.toggle("d-none", !match);
+                    if (match) {
+                        requestAnimationFrame(() => {
+                            col.classList.add("is-visible");
+                        });
+                    }
+                });
+            });
+        });
+
+        // 3. Efecto 3D Tilt en tarjetas e imagen principal (suavizado en teléfono)
+        if (!prefersReducedMotion) {
+            document.querySelectorAll(".sanesp-3d-tilt").forEach((card) => {
+                card.addEventListener("pointermove", (e) => {
+                    if (isSmallScreen()) return;
+                    const rect = card.getBoundingClientRect();
+                    const x = (e.clientX - rect.left) / rect.width - 0.5;
+                    const y = (e.clientY - rect.top) / rect.height - 0.5;
+                    const rotX = (-y * 10).toFixed(2);
+                    const rotY = (x * 10).toFixed(2);
+                    card.style.transform = `perspective(800px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale3d(1.02, 1.02, 1.02)`;
+                });
+
+                card.addEventListener("pointerleave", () => {
+                    card.style.transform = "";
+                });
+
+                card.addEventListener("pointerdown", () => {
+                    if (isSmallScreen()) {
+                        card.style.transform = "scale(0.985)";
+                    }
+                });
+
+                card.addEventListener("pointerup", () => {
+                    if (isSmallScreen()) {
+                        card.style.transform = "";
+                    }
+                });
+            });
+
+            // 4. Parallax 3D sutil en el héroe
+            const parallaxEls = document.querySelectorAll(".sanesp-3d-parallax");
+            window.addEventListener("pointermove", (e) => {
+                if (isSmallScreen()) return;
+                const nx = e.clientX / window.innerWidth - 0.5;
+                const ny = e.clientY / window.innerHeight - 0.5;
+                parallaxEls.forEach((el) => {
+                    const depth = Number(el.dataset.depth || 10);
+                    el.style.transform = `translate3d(${(-nx * depth).toFixed(1)}px, ${(-ny * depth).toFixed(1)}px, 0)`;
+                });
+            }, { passive: true });
+        }
+
+        // 5. Canvas 2D ambiental
+        const canvas = document.getElementById("sanesp-canvas-2d");
+        const ctx = canvas ? canvas.getContext("2d") : null;
+        let particles = [];
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        if (canvas && ctx && !prefersReducedMotion) {
+            resizeCanvas();
+            window.addEventListener("resize", resizeCanvas, { passive: true });
+
+            const count = isSmallScreen() ? 14 : 28;
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    r: 2 + Math.random() * 3,
+                    vx: (Math.random() - 0.5) * 0.45,
+                    vy: (Math.random() - 0.5) * 0.45
+                });
+            }
+
+            function drawCanvas2D() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "rgba(220, 53, 69, 0.35)";
+                particles.forEach((p) => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.x < 0) p.x = canvas.width;
+                    if (p.x > canvas.width) p.x = 0;
+                    if (p.y < 0) p.y = canvas.height;
+                    if (p.y > canvas.height) p.y = 0;
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                requestAnimationFrame(drawCanvas2D);
+            }
+            requestAnimationFrame(drawCanvas2D);
+        }
+
+        // 6. Insectos interactivos 2D con botón de encendido/apagado
+        const pestLayer = document.getElementById("sanesp-pest-layer");
+        const toggleBtn = document.getElementById("sanesp-pest-toggle");
+        const toggleLabel = document.getElementById("sanesp-pest-toggle-label");
+        let pestsEnabled = true;
+        let pests = [];
+
+        const PEST_TEMPLATES = {
+            cucaracha: {
+                label: "Cucaracha eliminada por SANESP",
+                w: 52,
+                h: 36,
+                speed: 1.3,
+                svg: `
+                    <svg viewBox="0 0 80 54" width="52" height="36" xmlns="http://www.w3.org/2000/svg">
+                        <path class="pest-leg-l" d="M34 22 L18 8 L10 10" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="pest-leg-l" d="M38 27 L16 27 L8 31" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="pest-leg-l" d="M36 33 L20 46 L12 49" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="pest-leg-r" d="M46 22 L62 8 L70 10" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="pest-leg-r" d="M42 27 L64 27 L72 31" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="pest-leg-r" d="M44 33 L60 46 L68 49" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <ellipse cx="40" cy="27" rx="20" ry="11" fill="#4a2518" stroke="#231712" stroke-width="2"/>
+                        <circle cx="57" cy="27" r="6" fill="#33180f"/>
+                    </svg>
+                `
+            },
+            mosca: {
+                label: "Mosca eliminada por SANESP",
+                w: 44,
+                h: 34,
+                speed: 2.0,
+                svg: `
+                    <svg viewBox="0 0 72 54" width="44" height="34" xmlns="http://www.w3.org/2000/svg">
+                        <ellipse class="fly-wing" cx="34" cy="14" rx="13" ry="7" fill="rgba(220,240,255,0.85)" stroke="#5c6b73" stroke-width="1.4"/>
+                        <ellipse class="fly-wing" cx="34" cy="40" rx="13" ry="7" fill="rgba(220,240,255,0.85)" stroke="#5c6b73" stroke-width="1.4"/>
+                        <ellipse cx="36" cy="27" rx="14" ry="9" fill="#2b2d42" stroke="#111" stroke-width="1.8"/>
+                        <circle cx="51" cy="27" r="6.5" fill="#1b1f23"/>
+                    </svg>
+                `
+            },
+            arana: {
+                label: "Araña eliminada por SANESP",
+                w: 50,
+                h: 42,
+                speed: 1.5,
+                svg: `
+                    <svg viewBox="0 0 80 68" width="50" height="42" xmlns="http://www.w3.org/2000/svg">
+                        <path class="pest-leg-l" d="M36 26 L16 10 L7 16" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="pest-leg-l" d="M35 37 L13 43 L6 52" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="pest-leg-r" d="M44 26 L64 10 L73 16" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="pest-leg-r" d="M45 37 L67 43 L74 52" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <ellipse cx="34" cy="34" rx="11" ry="9" fill="#292524" stroke="#111" stroke-width="1.8"/>
+                        <circle cx="48" cy="34" r="6.5" fill="#1c1917"/>
+                    </svg>
+                `
+            }
+        };
+
+        function showBadge(x, y, text) {
+            const badge = document.createElement("div");
+            badge.className = "sanesp-exterm-badge";
+            badge.textContent = text;
+            badge.style.left = `${Math.min(window.innerWidth - 110, Math.max(110, x))}px`;
+            badge.style.top = `${Math.min(window.innerHeight - 60, Math.max(70, y))}px`;
+            document.body.appendChild(badge);
+            setTimeout(() => badge.remove(), 1400);
+        }
+
+        function createPest(typeKey) {
+            if (!pestLayer || !pestsEnabled) return;
+            const tpl = PEST_TEMPLATES[typeKey];
+            const el = document.createElement("div");
+            el.className = "sanesp-pest";
+            el.style.width = `${tpl.w}px`;
+            el.style.height = `${tpl.h}px`;
+            el.innerHTML = tpl.svg;
+
+            const bug = {
+                tpl,
+                el,
+                x: 60 + Math.random() * Math.max(120, window.innerWidth - 140),
+                y: 90 + Math.random() * Math.max(120, window.innerHeight - 200),
+                angle: Math.random() * Math.PI * 2,
+                alive: true,
+                step: 0
+            };
+
+            el.addEventListener("pointerdown", (e) => {
+                e.stopPropagation();
+                if (!bug.alive) return;
+                bug.alive = false;
+                el.classList.add("is-dead");
+                el.style.opacity = "0";
+                showBadge(e.clientX, e.clientY, tpl.label);
+                setTimeout(() => {
+                    el.remove();
+                    pests = pests.filter((item) => item !== bug);
+                    if (pestsEnabled) {
+                        setTimeout(() => createPest(typeKey), 1800);
+                    }
+                }, 500);
+            });
+
+            pestLayer.appendChild(el);
+            pests.push(bug);
+        }
+
+        function setPestsState(enabled) {
+            pestsEnabled = enabled;
+            if (!pestLayer) return;
+            if (enabled) {
+                pestLayer.style.display = "block";
+                if (toggleLabel) toggleLabel.textContent = "Apagar insectos";
+                if (toggleBtn) toggleBtn.className = "btn btn-danger btn-sm rounded-pill px-3 py-1 fw-bold";
+                if (pests.length === 0) {
+                    createPest("cucaracha");
+                    createPest("mosca");
+                    createPest("arana");
+                }
+            } else {
+                pestLayer.style.display = "none";
+                if (toggleLabel) toggleLabel.textContent = "Encender insectos";
+                if (toggleBtn) toggleBtn.className = "btn btn-success btn-sm rounded-pill px-3 py-1 fw-bold";
+            }
+        }
+
+        if (toggleBtn) {
+            toggleBtn.addEventListener("click", () => {
+                setPestsState(!pestsEnabled);
+            });
+        }
+
+        setPestsState(true);
+
+        function animatePests() {
+            if (pestsEnabled && !prefersReducedMotion) {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                pests.forEach((b) => {
+                    if (!b.alive) return;
+                    b.step++;
+                    if (b.step % 25 === 0) {
+                        b.angle += (Math.random() - 0.5) * 1.8;
+                    }
+                    b.x += Math.cos(b.angle) * b.tpl.speed;
+                    b.y += Math.sin(b.angle) * b.tpl.speed;
+
+                    if (b.x < 30) { b.x = 30; b.angle = Math.PI - b.angle; }
+                    if (b.x > w - b.tpl.w - 30) { b.x = w - b.tpl.w - 30; b.angle = Math.PI - b.angle; }
+                    if (b.y < 80) { b.y = 80; b.angle = -b.angle; }
+                    if (b.y > h - b.tpl.h - 110) { b.y = h - b.tpl.h - 110; b.angle = -b.angle; }
+
+                    const deg = (b.angle * 180) / Math.PI;
+                    b.el.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) rotate(${deg.toFixed(1)}deg)`;
+                });
+            }
+            requestAnimationFrame(animatePests);
+        }
+        requestAnimationFrame(animatePests);
+    });
+</script>
+</body>
+</html>

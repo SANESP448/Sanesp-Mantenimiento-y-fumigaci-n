@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exterminio Avanzado 2D | SANESP</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="servicio.css">
+
+    <style>
+        /* Arena 2D avanzada sin límite de tiempo */
+        #sanesp-game-arena {
+            position: relative;
+            width: 100%;
+            height: 520px;
+            min-height: 340px;
+            background:
+                radial-gradient(circle at 15% 20%, rgba(220, 53, 69, 0.11), transparent 45%),
+                radial-gradient(circle at 85% 78%, rgba(25, 135, 84, 0.09), transparent 48%),
+                radial-gradient(circle at 50% 50%, rgba(255, 193, 7, 0.05), transparent 60%),
+                linear-gradient(180deg, #f8f9fa 0%, #e6ecf2 100%);
+            border: 2px solid #dee2e6;
+            border-radius: 1rem;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        @media (max-width: 575.98px) {
+            #sanesp-game-arena {
+                height: 350px;
+                min-height: 320px;
+            }
+            .hero-servicio h1.display-3 {
+                font-size: 2rem;
+            }
+        }
+
+        #sanesp-game-arena.fever-active {
+            border-color: #dc3545;
+            box-shadow: 0 0 0 4px rgba(220, 53, 69, 0.16);
+        }
+
+        #sanesp-game-arena.arena-shake {
+            animation: sanespArenaShake 0.24s ease-in-out;
+        }
+
+        @keyframes sanespArenaShake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-4px, 2px); }
+            50% { transform: translate(4px, -2px); }
+            75% { transform: translate(-2px, -3px); }
+        }
+
+        #sanesp-game-arena::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(to right, rgba(26, 37, 47, 0.045) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(26, 37, 47, 0.045) 1px, transparent 1px);
+            background-size: 32px 32px;
+            pointer-events: none;
+        }
+
+        .sanesp-bug-2d {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: crosshair;
+            transform-origin: center center;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.28));
+            transition: filter 0.15s ease, opacity 0.45s ease;
+            z-index: 5;
+            touch-action: manipulation;
+        }
+
+        .sanesp-bug-2d:hover {
+            filter: drop-shadow(0 6px 12px rgba(220, 53, 69, 0.65));
+        }
+
+        .sanesp-hp-badge {
+            position: absolute;
+            top: -8px;
+            right: -6px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: #ffc107;
+            color: #1a252f;
+            font-size: 11px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+            pointer-events: none;
+        }
+
+        .sanesp-bug-2d.is-cracked {
+            filter: drop-shadow(0 0 9px rgba(255, 193, 7, 0.95));
+        }
+
+        .sanesp-bug-2d.is-dead {
+            pointer-events: none;
+            filter: grayscale(0.55) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2));
+            z-index: 3;
+        }
+
+        @keyframes bugLegLeft {
+            0%, 100% { transform: rotate(-18deg); }
+            50% { transform: rotate(22deg); }
+        }
+
+        @keyframes bugLegRight {
+            0%, 100% { transform: rotate(18deg); }
+            50% { transform: rotate(-22deg); }
+        }
+
+        @keyframes bugWingFlap {
+            0%, 100% { transform: rotate(-16deg) scaleY(1); }
+            50% { transform: rotate(20deg) scaleY(0.72); }
+        }
+
+        .bug-leg-l {
+            transform-box: fill-box;
+            transform-origin: 100% 50%;
+            animation: bugLegLeft 0.15s infinite ease-in-out;
+        }
+
+        .bug-leg-r {
+            transform-box: fill-box;
+            transform-origin: 0% 50%;
+            animation: bugLegRight 0.15s infinite ease-in-out;
+        }
+
+        .bug-wing {
+            transform-box: fill-box;
+            transform-origin: 50% 100%;
+            animation: bugWingFlap 0.075s infinite ease-in-out;
+        }
+
+        .is-dead .bug-leg-l,
+        .is-dead .bug-leg-r,
+        .is-dead .bug-wing {
+            animation: none;
+        }
+
+        /* Partículas 2D al eliminar o agrietar insectos */
+        .sanesp-particle {
+            position: absolute;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 14;
+            transform: translate(-50%, -50%);
+            transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.55s ease-out;
+        }
+
+        /* Onda expansiva 2D del Rociador SANESP */
+        .sanesp-spray-wave {
+            position: absolute;
+            border-radius: 50%;
+            border: 3px solid rgba(220, 53, 69, 0.8);
+            background: radial-gradient(circle, rgba(220, 53, 69, 0.24) 0%, rgba(255, 193, 7, 0.09) 70%, transparent 100%);
+            pointer-events: none;
+            z-index: 12;
+            transform: translate(-50%, -50%) scale(0.15);
+            animation: sanespSprayExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes sanespSprayExpand {
+            0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.15); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.7); }
+        }
+
+        .sanesp-hit-popup {
+            position: absolute;
+            pointer-events: none;
+            z-index: 15;
+            background: rgba(26, 37, 47, 0.95);
+            color: #fff;
+            border-left: 4px solid #dc3545;
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            transform: translate(-50%, -50%);
+            animation: sanespHitFloat 1s forwards ease-out;
+        }
+
+        @keyframes sanespHitFloat {
+            0% { opacity: 0; transform: translate(-50%, -15%) scale(0.85); }
+            20% { opacity: 1; transform: translate(-50%, -65%) scale(1.05); }
+            100% { opacity: 0; transform: translate(-50%, -135%) scale(0.95); }
+        }
+
+        #sanesp-game-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(26, 37, 47, 0.82);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            padding: 1.25rem;
+        }
+
+        #sanesp-game-overlay.d-none {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark shadow-sm sticky-top py-3" style="background-color: #1a252f;">
+    <div class="container">
+        <a class="navbar-brand fs-3 text-white" href="index.html">
+            <strong>SANESP</strong>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Alternar navegación">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto align-items-lg-center fw-bold gap-1 gap-lg-0">
+                <li class="nav-item"><a class="nav-link text-white-50" href="index.html">Inicio</a></li>
+                <li class="nav-item"><a class="nav-link text-white-50" href="index.html#servicios">Servicios</a></li>
+                <li class="nav-item"><a class="nav-link text-white-50" href="index.html#proceso">Cómo Trabajamos</a></li>
+                <li class="nav-item"><a class="nav-link text-white-50" href="nosotros.html">¿Por qué nosotros?</a></li>
+                <li class="nav-item"><a class="nav-link active text-white" href="juego.html">Juego 2D</a></li>
+                <li class="nav-item mt-2 mt-lg-0">
+                    <a class="btn btn-danger ms-lg-4 rounded-pill px-4 shadow-sm w-100 w-lg-auto" href="https://wa.me/526642604379">
+                        <i class="bi bi-whatsapp"></i> 664 260 43 79
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<header class="hero-servicio text-center" style="--bg-servicio: #dc3545;">
+    <div class="container">
+        <h1 class="display-3 fw-bold text-white mb-2">EXTERMINIO AVANZADO 2D</h1>
+        <p class="lead text-white opacity-75">6 especies, enemigos blindados, fiebre de racha y Rociador SANESP sin límite de tiempo</p>
+    </div>
+</header>
+
+<section class="py-4 py-md-5 bg-light">
+    <div class="container">
+        <div class="row g-4 g-lg-5">
+            <div class="col-lg-8">
+                <div class="content-box p-3 p-sm-4 p-md-5 bg-white rounded-4 shadow-sm">
+                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3">
+                        <h2 class="h4 h-md-2 fw-bold mb-0 border-start border-4 ps-3" style="border-color: var(--bg-servicio) !important;">
+                            Operativo Infinito de Fumigación
+                        </h2>
+                        <span id="fever-badge" class="badge bg-dark rounded-pill px-3 py-2">
+                            <i class="bi bi-fire me-1 text-warning"></i> Racha x1
+                        </span>
+                    </div>
+
+                    <!-- Instrucciones claras para el jugador en móvil y escritorio -->
+                    <div class="alert alert-secondary border-0 rounded-3 small mb-4">
+                        <strong>¿Cómo jugar y arrasar?</strong> Sin límite de tiempo. <strong>Toca</strong> o haz <strong>clic</strong> sobre <strong>cucarachas</strong>, <strong>moscas</strong>, <strong>arañas</strong>, <strong>mosquitos</strong>, <strong>avispas</strong> y <strong>escarabajos blindados</strong>. Los que muestran <span class="badge bg-warning text-dark">2</span> o <span class="badge bg-warning text-dark">3</span> requieren varios toques. Cada <strong>10 bajas</strong> cargas el <strong>Rociador SANESP</strong>.
+                    </div>
+
+                    <!-- Marcadores principales -->
+                    <div class="row g-2 text-center mb-2">
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 rounded-3 bg-light border h-100">
+                                <div class="text-muted small">Puntos</div>
+                                <div id="stat-score" class="fs-5 fw-bold text-danger">0</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 rounded-3 bg-light border h-100">
+                                <div class="text-muted small">Eliminados</div>
+                                <div id="stat-kills" class="fs-5 fw-bold text-dark">0</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 rounded-3 bg-light border h-100">
+                                <div class="text-muted small">Racha</div>
+                                <div id="stat-combo" class="fs-5 fw-bold text-success">x1</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 rounded-3 bg-light border h-100">
+                                <div class="text-muted small">Nivel / Récord</div>
+                                <div class="fs-6 fw-bold text-primary text-break"><span id="stat-level">Nv. 1</span> · <span id="stat-record">0</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between gap-1 small text-muted mb-3 px-1">
+                        <span>Histórico total eliminado: <strong id="stat-total-kills">0</strong></span>
+                        <span>Mejor nivel alcanzado: <strong id="stat-best-level">Nv. 1</strong></span>
+                    </div>
+
+                    <!-- Barra de carga del Rociador SANESP -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-bold text-dark"><i class="bi bi-spray text-danger me-1"></i> Carga del Rociador SANESP</span>
+                            <span id="spray-charge-text" class="text-muted">0 / 10 bajas</span>
+                        </div>
+                        <div class="progress" style="height: 9px; border-radius: 999px;">
+                            <div id="spray-progress-bar" class="progress-bar bg-danger" role="progressbar" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Controles adaptables a teléfono y escritorio con Bootstrap -->
+                    <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 mb-3">
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" id="btn-start-game" class="btn btn-danger rounded-pill px-4 fw-bold flex-grow-1 flex-sm-grow-0">
+                                <i class="bi bi-play-fill me-1"></i> <span id="btn-start-label">Empezar a Jugar</span>
+                            </button>
+                            <button type="button" id="btn-spray-power" class="btn btn-warning text-dark rounded-pill px-3 fw-bold flex-grow-1 flex-sm-grow-0" disabled title="Atajo: barra espaciadora">
+                                <i class="bi bi-lightning-charge-fill me-1"></i> Rociador (0/10)
+                            </button>
+                            <button type="button" id="btn-pause-game" class="btn btn-outline-dark rounded-pill px-3" disabled>
+                                <i class="bi bi-pause-fill me-1"></i> <span id="btn-pause-label">Pausar</span>
+                            </button>
+                            <button type="button" id="btn-sound-toggle" class="btn btn-outline-secondary rounded-pill px-3" title="Activar o silenciar sonido" aria-label="Sonido">
+                                <i id="sound-icon" class="bi bi-volume-up-fill"></i>
+                            </button>
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between justify-content-md-end gap-2 small">
+                            <span class="text-muted fw-bold">Ritmo:</span>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Ritmo inicial">
+                                <button type="button" class="btn btn-outline-secondary active game-diff-btn" data-speed="0.9">Tranquilo</button>
+                                <button type="button" class="btn btn-outline-secondary game-diff-btn" data-speed="1.25">Intenso</button>
+                                <button type="button" class="btn btn-outline-secondary game-diff-btn" data-speed="1.65">Locura</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Arena 2D -->
+                    <div id="sanesp-game-arena" aria-label="Área de juego 2D avanzada sin límite de tiempo">
+                        <div id="sanesp-game-overlay">
+                            <div class="text-center text-white" style="max-width: 450px;">
+                                <i class="bi bi-bug-fill text-danger display-4 mb-2 d-block"></i>
+                                <h4 id="overlay-title" class="fw-bold mb-2">¡Sin límite de tiempo!</h4>
+                                <p id="overlay-desc" class="small text-white-50 mb-3">
+                                    Enfréntate a cucarachas, moscas, arañas, mosquitos, avispas y escarabajos blindados. Encadena toques para activar <strong>Fiebre SANESP</strong> y desbloquear el <strong>Rociador</strong>.
+                                </p>
+                                <button type="button" id="btn-overlay-play" class="btn btn-danger rounded-pill px-4 py-2 fw-bold w-100 w-sm-auto">
+                                    <i class="bi bi-play-fill me-1"></i> Entrar a la Arena
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="game-status-banner" class="mt-3 small text-muted text-center">
+                        Tip: en teléfono toca directo sobre los insectos; los mosquitos y avispas son rápidos y dan más puntos.
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="sticky-sidebar card border-0 shadow-lg rounded-4 overflow-hidden">
+                    <div class="p-4 bg-white text-center border-bottom">
+                        <img src="SANESP.jpg" alt="Servicios SANESP" class="img-fluid mb-3" style="max-height: 180px;">
+                    </div>
+                    <div class="card-body p-4 bg-white">
+                        <h5 class="fw-bold mb-3">¿Plaga real en casa o negocio?</h5>
+                        <p class="text-muted small mb-3">
+                            En <strong>SANESP</strong> no solo controlamos: exterminamos de raíz con métodos efectivos y seguros en Tijuana.
+                        </p>
+                        <ul class="list-group list-group-flush mb-4 small">
+                            <li class="list-group-item px-0 border-0 text-muted"><i class="bi bi-check-circle-fill me-2 text-danger"></i> Control de cucarachas y rastreros</li>
+                            <li class="list-group-item px-0 border-0 text-muted"><i class="bi bi-check-circle-fill me-2 text-danger"></i> Eliminación de moscas, mosquitos y avispas</li>
+                            <li class="list-group-item px-0 border-0 text-muted"><i class="bi bi-check-circle-fill me-2 text-danger"></i> Control de arañas y plagas urbanas</li>
+                        </ul>
+
+                        <div class="d-grid gap-2 mb-3">
+                            <a href="fumigacion.html" class="btn btn-outline-danger rounded-pill fw-bold">
+                                Ver Servicio de Fumigación
+                            </a>
+                        </div>
+
+                        <div class="p-3 rounded-3 text-center border" style="background-color: #f8f9fa;">
+                            <p class="small fw-bold text-dark mb-2">Cotización directa por WhatsApp:</p>
+                            <a class="btn btn-danger rounded-pill px-4 w-100 w-sm-auto" href="https://wa.me/526642604379">
+                                <i class="bi bi-whatsapp"></i> 664 260 43 79
+                            </a>
+                            <p class="mb-0 fw-bold mt-3">Edgar Sánchez</p>
+                            <p class="small text-success mb-0"><i class="bi bi-whatsapp"></i> Atención en Tijuana, B.C.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<a href="https://wa.me/526642604379" class="whatsapp-float" target="_blank" style="position: fixed; bottom: 24px; right: 24px; background: #25d366; color: white; width: 56px; height: 56px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 28px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 100;"><i class="bi bi-whatsapp"></i></a>
+<footer class="py-4 text-center text-muted" style="background-color: #1a252f;"><div class="container"><p class="mb-0 text-white-50">&copy; 2026 SANESP - Tijuana, B.C.</p></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const arena = document.getElementById("sanesp-game-arena");
+        const overlay = document.getElementById("sanesp-game-overlay");
+        const overlayTitle = document.getElementById("overlay-title");
+        const overlayDesc = document.getElementById("overlay-desc");
+        const btnOverlayPlay = document.getElementById("btn-overlay-play");
+
+        const btnStart = document.getElementById("btn-start-game");
+        const btnStartLabel = document.getElementById("btn-start-label");
+        const btnSpray = document.getElementById("btn-spray-power");
+        const btnPause = document.getElementById("btn-pause-game");
+        const btnPauseLabel = document.getElementById("btn-pause-label");
+        const btnSound = document.getElementById("btn-sound-toggle");
+        const soundIcon = document.getElementById("sound-icon");
+        const diffButtons = document.querySelectorAll(".game-diff-btn");
+
+        const scoreEl = document.getElementById("stat-score");
+        const killsEl = document.getElementById("stat-kills");
+        const comboEl = document.getElementById("stat-combo");
+        const levelEl = document.getElementById("stat-level");
+        const recordEl = document.getElementById("stat-record");
+        const totalKillsEl = document.getElementById("stat-total-kills");
+        const bestLevelEl = document.getElementById("stat-best-level");
+        const feverBadge = document.getElementById("fever-badge");
+        const sprayChargeText = document.getElementById("spray-charge-text");
+        const sprayProgressBar = document.getElementById("spray-progress-bar");
+        const statusBanner = document.getElementById("game-status-banner");
+
+        const SPRAY_GOAL = 10;
+        const STORAGE_KEYS = {
+            record: "sanesp_exterminio_record_v2",
+            totalKills: "sanesp_exterminio_totalkills_v2",
+            bestLevel: "sanesp_exterminio_bestlevel_v2"
+        };
+
+        let score = 0;
+        let kills = 0;
+        let combo = 1;
+        let level = 1;
+        let sprayCharge = 0;
+        let bestScore = Number(localStorage.getItem(STORAGE_KEYS.record) || 0);
+        let totalKills = Number(localStorage.getItem(STORAGE_KEYS.totalKills) || 0);
+        let bestLevel = Number(localStorage.getItem(STORAGE_KEYS.bestLevel) || 1);
+        let speedMultiplier = 0.9;
+        let isPlaying = false;
+        let isPaused = false;
+        let soundEnabled = true;
+        let audioCtx = null;
+        let bugs = [];
+        const pendingTimeouts = [];
+
+        function playTone(freq, duration = 0.09, type = "triangle", gainVal = 0.08) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (Ctx) audioCtx = new Ctx();
+                }
+                if (audioCtx && audioCtx.state === "suspended") {
+                    audioCtx.resume && audioCtx.resume();
+                }
+                if (!audioCtx) return;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (_) {}
+        }
+
+        function triggerArenaShake() {
+            arena.classList.remove("arena-shake");
+            void arena.offsetWidth;
+            arena.classList.add("arena-shake");
+        }
+
+        const BUG_TYPES = {
+            cucaracha: {
+                name: "Cucaracha",
+                points: 10,
+                speed: 1.55,
+                width: 56,
+                height: 38,
+                particleColor: "#4a2518",
+                svg: `
+                    <svg viewBox="0 0 80 54" width="56" height="38" xmlns="http://www.w3.org/2000/svg">
+                        <path class="bug-leg-l" d="M34 22 L18 8 L10 10" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-l" d="M38 27 L16 27 L8 31" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-l" d="M36 33 L20 46 L12 49" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M46 22 L62 8 L70 10" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M42 27 L64 27 L72 31" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M44 33 L60 46 L68 49" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path d="M58 22 Q72 10 78 4" stroke="#231712" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <path d="M58 32 Q72 44 78 50" stroke="#231712" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <ellipse cx="40" cy="27" rx="20" ry="11" fill="#4a2518" stroke="#231712" stroke-width="2"/>
+                        <line x1="24" y1="27" x2="54" y2="27" stroke="#2b140c" stroke-width="1.6"/>
+                        <circle cx="57" cy="27" r="6" fill="#33180f"/>
+                    </svg>
+                `
+            },
+            mosca: {
+                name: "Mosca",
+                points: 20,
+                speed: 2.35,
+                width: 48,
+                height: 36,
+                particleColor: "#2b2d42",
+                svg: `
+                    <svg viewBox="0 0 72 54" width="48" height="36" xmlns="http://www.w3.org/2000/svg">
+                        <ellipse class="bug-wing" cx="34" cy="14" rx="13" ry="7" fill="rgba(220,240,255,0.85)" stroke="#5c6b73" stroke-width="1.4"/>
+                        <ellipse class="bug-wing" cx="34" cy="40" rx="13" ry="7" fill="rgba(220,240,255,0.85)" stroke="#5c6b73" stroke-width="1.4"/>
+                        <path class="bug-leg-l" d="M32 21 L22 10" stroke="#1b1f23" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-l" d="M36 27 L24 27" stroke="#1b1f23" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M32 33 L22 44" stroke="#1b1f23" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <ellipse cx="36" cy="27" rx="14" ry="9" fill="#2b2d42" stroke="#111" stroke-width="1.8"/>
+                        <circle cx="51" cy="27" r="6.5" fill="#1b1f23"/>
+                        <circle cx="53" cy="23" r="3" fill="#dc3545"/>
+                        <circle cx="53" cy="31" r="3" fill="#dc3545"/>
+                    </svg>
+                `
+            },
+            arana: {
+                name: "Araña",
+                points: 15,
+                speed: 1.75,
+                width: 54,
+                height: 46,
+                particleColor: "#292524",
+                svg: `
+                    <svg viewBox="0 0 80 68" width="54" height="46" xmlns="http://www.w3.org/2000/svg">
+                        <path class="bug-leg-l" d="M36 26 L16 10 L7 16" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-l" d="M35 31 L12 25 L5 33" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-l" d="M35 37 L13 43 L6 52" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-l" d="M37 42 L20 57 L14 64" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M44 26 L64 10 L73 16" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M45 31 L68 25 L75 33" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M45 37 L67 43 L74 52" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M43 42 L60 57 L66 64" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                        <ellipse cx="34" cy="34" rx="11" ry="9" fill="#292524" stroke="#111" stroke-width="1.8"/>
+                        <circle cx="48" cy="34" r="6.5" fill="#1c1917"/>
+                        <circle cx="52" cy="31" r="1.7" fill="#ef4444"/>
+                        <circle cx="52" cy="37" r="1.7" fill="#ef4444"/>
+                    </svg>
+                `
+            },
+            mosquito: {
+                name: "Mosquito",
+                points: 25,
+                speed: 2.8,
+                width: 44,
+                height: 34,
+                particleColor: "#495057",
+                svg: `
+                    <svg viewBox="0 0 70 50" width="44" height="34" xmlns="http://www.w3.org/2000/svg">
+                        <ellipse class="bug-wing" cx="30" cy="13" rx="11" ry="5" fill="rgba(225,245,255,0.8)" stroke="#6c757d" stroke-width="1.2"/>
+                        <ellipse class="bug-wing" cx="30" cy="37" rx="11" ry="5" fill="rgba(225,245,255,0.8)" stroke="#6c757d" stroke-width="1.2"/>
+                        <line x1="28" y1="22" x2="14" y2="10" stroke="#212529" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="28" y1="28" x2="14" y2="40" stroke="#212529" stroke-width="1.6" stroke-linecap="round"/>
+                        <ellipse cx="32" cy="25" rx="13" ry="6" fill="#343a40"/>
+                        <circle cx="46" cy="25" r="4.5" fill="#212529"/>
+                        <line x1="50" y1="25" x2="64" y2="25" stroke="#dc3545" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                `
+            },
+            avispa: {
+                name: "Avispa",
+                points: 30,
+                speed: 2.55,
+                width: 52,
+                height: 40,
+                particleColor: "#f59f00",
+                svg: `
+                    <svg viewBox="0 0 80 56" width="52" height="40" xmlns="http://www.w3.org/2000/svg">
+                        <ellipse class="bug-wing" cx="36" cy="13" rx="13" ry="6" fill="rgba(255,248,214,0.82)" stroke="#6c757d" stroke-width="1.2"/>
+                        <ellipse class="bug-wing" cx="36" cy="43" rx="13" ry="6" fill="rgba(255,248,214,0.82)" stroke="#6c757d" stroke-width="1.2"/>
+                        <ellipse cx="36" cy="28" rx="16" ry="9" fill="#fcc419" stroke="#212529" stroke-width="1.8"/>
+                        <rect x="28" y="19" width="4" height="18" fill="#212529"/>
+                        <rect x="36" y="19" width="4" height="18" fill="#212529"/>
+                        <rect x="44" y="20" width="4" height="16" fill="#212529"/>
+                        <circle cx="55" cy="28" r="6" fill="#212529"/>
+                        <path d="M20 28 L12 28" stroke="#212529" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                `
+            },
+            escarabajo: {
+                name: "Escarabajo Blindado",
+                points: 40,
+                speed: 1.35,
+                width: 60,
+                height: 42,
+                particleColor: "#0d6efd",
+                svg: `
+                    <svg viewBox="0 0 84 58" width="60" height="42" xmlns="http://www.w3.org/2000/svg">
+                        <path class="bug-leg-l" d="M36 23 L18 9 L10 12" stroke="#1a252f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-l" d="M40 29 L16 29 L8 33" stroke="#1a252f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-l" d="M38 35 L20 48 L12 51" stroke="#1a252f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M48 23 L66 9 L74 12" stroke="#1a252f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M44 29 L68 29 L76 33" stroke="#1a252f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <path class="bug-leg-r" d="M46 35 L64 48 L72 51" stroke="#1a252f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                        <ellipse cx="42" cy="29" rx="21" ry="12" fill="#1e3a5f" stroke="#ffc107" stroke-width="2.2"/>
+                        <line x1="25" y1="29" x2="58" y2="29" stroke="#ffc107" stroke-width="1.5"/>
+                        <circle cx="60" cy="29" r="6" fill="#0f172a"/>
+                    </svg>
+                `
+            }
+        };
+
+        function spawnParticles(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const p = document.createElement("div");
+                p.className = "sanesp-particle";
+                p.style.left = `${x}px`;
+                p.style.top = `${y}px`;
+                p.style.backgroundColor = i % 2 === 0 ? color : "#dc3545";
+                arena.appendChild(p);
+
+                const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const dist = 24 + Math.random() * 34;
+                requestAnimationFrame(() => {
+                    p.style.transform = `translate(${Math.cos(ang) * dist - 3.5}px, ${Math.sin(ang) * dist - 3.5}px) scale(0.3)`;
+                    p.style.opacity = "0";
+                });
+
+                const t = setTimeout(() => p.remove(), 600);
+                pendingTimeouts.push(t);
+            }
+        }
+
+        function updateHUD() {
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem(STORAGE_KEYS.record, String(bestScore));
+            }
+            level = 1 + Math.floor(kills / 7);
+            if (level > bestLevel) {
+                bestLevel = level;
+                localStorage.setItem(STORAGE_KEYS.bestLevel, String(bestLevel));
+            }
+
+            scoreEl.textContent = score;
+            killsEl.textContent = kills;
+            comboEl.textContent = `x${combo}`;
+            levelEl.textContent = `Nv. ${level}`;
+            recordEl.textContent = bestScore;
+            totalKillsEl.textContent = totalKills;
+            bestLevelEl.textContent = `Nv. ${bestLevel}`;
+
+            if (combo >= 5) {
+                arena.classList.add("fever-active");
+                feverBadge.className = "badge bg-danger rounded-pill px-3 py-2";
+                feverBadge.innerHTML = `<i class="bi bi-fire me-1"></i> ¡Fiebre SANESP x${combo}!`;
+            } else {
+                arena.classList.remove("fever-active");
+                feverBadge.className = "badge bg-dark rounded-pill px-3 py-2";
+                feverBadge.innerHTML = `<i class="bi bi-fire me-1 text-warning"></i> Racha x${combo}`;
+            }
+
+            const pct = Math.min(100, (sprayCharge / SPRAY_GOAL) * 100);
+            sprayProgressBar.style.width = `${pct}%`;
+            sprayChargeText.textContent = `${sprayCharge} / ${SPRAY_GOAL} bajas`;
+
+            if (sprayCharge >= SPRAY_GOAL && isPlaying) {
+                btnSpray.disabled = false;
+                btnSpray.innerHTML = `<i class="bi bi-lightning-charge-fill me-1"></i> ¡Rociar Listo!`;
+            } else {
+                btnSpray.disabled = true;
+                btnSpray.innerHTML = `<i class="bi bi-lightning-charge-fill me-1"></i> Rociador (${sprayCharge}/${SPRAY_GOAL})`;
+            }
+        }
+
+        function clearTimersAndBugs() {
+            while (pendingTimeouts.length > 0) {
+                clearTimeout(pendingTimeouts.pop());
+            }
+            bugs.forEach(b => {
+                if (b.el && b.el.parentNode) b.el.remove();
+            });
+            bugs = [];
+        }
+
+        function showPopup(x, y, text) {
+            const pop = document.createElement("div");
+            pop.className = "sanesp-hit-popup";
+            pop.textContent = text;
+            pop.style.left = `${x}px`;
+            pop.style.top = `${y}px`;
+            arena.appendChild(pop);
+            const t = setTimeout(() => pop.remove(), 1000);
+            pendingTimeouts.push(t);
+        }
+
+        function refreshHpBadge(bug) {
+            if (!bug.badgeEl) return;
+            if (bug.hp > 1) {
+                bug.badgeEl.textContent = String(bug.hp);
+            } else {
+                bug.badgeEl.remove();
+                bug.badgeEl = null;
+            }
+        }
+
+        function eliminateBug(bug, localX, localY, bonusMultiplier = 1) {
+            if (!bug.alive) return;
+            bug.alive = false;
+            bug.el.classList.remove("is-cracked");
+            bug.el.classList.add("is-dead");
+            if (bug.badgeEl) {
+                bug.badgeEl.remove();
+                bug.badgeEl = null;
+            }
+
+            kills++;
+            totalKills++;
+            localStorage.setItem(STORAGE_KEYS.totalKills, String(totalKills));
+
+            if (sprayCharge < SPRAY_GOAL) {
+                sprayCharge++;
+            }
+            const earned = Math.round(bug.spec.points * combo * bonusMultiplier);
+            score += earned;
+            combo = Math.min(10, combo + 1);
+            updateHUD();
+
+            spawnParticles(localX, localY, bug.spec.particleColor, 9);
+            playTone(230 + combo * 32, 0.08, "triangle", 0.07);
+            showPopup(localX, localY - 10, `${bug.spec.name} +${earned}`);
+
+            const deg = (bug.angle * 180) / Math.PI + 180;
+            bug.el.style.transform = `translate(${bug.x - bug.spec.width / 2}px, ${bug.y - bug.spec.height / 2}px) rotate(${deg.toFixed(1)}deg) scale(1.18, 0.35)`;
+
+            const t1 = setTimeout(() => {
+                if (bug.el.parentNode) bug.el.style.opacity = "0";
+                const t2 = setTimeout(() => {
+                    if (bug.el.parentNode) bug.el.remove();
+                    bugs = bugs.filter(item => item !== bug);
+                    if (isPlaying && !isPaused) {
+                        const t3 = setTimeout(() => spawnBug(), 400);
+                        pendingTimeouts.push(t3);
+                    }
+                }, 400);
+                pendingTimeouts.push(t2);
+            }, 680);
+            pendingTimeouts.push(t1);
+        }
+
+        function spawnBug(forcedType) {
+            if (!isPlaying || isPaused) return;
+            const rect = arena.getBoundingClientRect();
+            const maxConcurrent = Math.min(13, 5 + Math.floor(level * 0.85));
+            if (bugs.filter(b => b.alive).length >= maxConcurrent) return;
+
+            const keys = Object.keys(BUG_TYPES);
+            const typeKey = forcedType || keys[Math.floor(Math.random() * keys.length)];
+            const spec = BUG_TYPES[typeKey];
+
+            let maxHp = 1;
+            if (typeKey === "escarabajo") {
+                maxHp = level >= 4 ? 3 : 2;
+            } else if ((typeKey === "cucaracha" || typeKey === "arana") && Math.random() < Math.min(0.35, 0.1 + level * 0.03)) {
+                maxHp = 2;
+            }
+
+            const el = document.createElement("div");
+            el.className = "sanesp-bug-2d";
+            el.style.width = `${spec.width}px`;
+            el.style.height = `${spec.height}px`;
+            el.innerHTML = spec.svg;
+            el.title = maxHp > 1
+                ? `${spec.name}: requiere ${maxHp} toques`
+                : `Toca para eliminar este ${spec.name.toLowerCase()}`;
+
+            let badgeEl = null;
+            if (maxHp > 1) {
+                badgeEl = document.createElement("span");
+                badgeEl.className = "sanesp-hp-badge";
+                badgeEl.textContent = String(maxHp);
+                el.appendChild(badgeEl);
+            }
+
+            arena.appendChild(el);
+
+            const pad = 42;
+            const bug = {
+                typeKey,
+                spec,
+                el,
+                badgeEl,
+                hp: maxHp,
+                initialHp: maxHp,
+                x: pad + Math.random() * Math.max(70, rect.width - pad * 2),
+                y: pad + Math.random() * Math.max(70, rect.height - pad * 2),
+                angle: Math.random() * Math.PI * 2,
+                alive: true,
+                step: Math.floor(Math.random() * 30)
+            };
+
+            el.addEventListener("pointerdown", (e) => {
+                e.stopPropagation();
+                if (!isPlaying || isPaused || !bug.alive) return;
+
+                const arenaRect = arena.getBoundingClientRect();
+                const localX = e.clientX - arenaRect.left;
+                const localY = e.clientY - arenaRect.top;
+
+                if (bug.hp > 1) {
+                    bug.hp--;
+                    el.classList.add("is-cracked");
+                    refreshHpBadge(bug);
+                    spawnParticles(localX, localY, "#ffc107", 5);
+                    playTone(165, 0.07, "sawtooth", 0.06);
+                    showPopup(localX, localY - 8, `¡Golpe! (${bug.hp} restantes)`);
+                    return;
+                }
+
+                eliminateBug(bug, localX, localY, bug.initialHp > 1 ? 1.5 : 1);
+            });
+
+            bugs.push(bug);
+        }
+
+        function triggerSprayPower(centerX, centerY) {
+            if (!isPlaying || isPaused || sprayCharge < SPRAY_GOAL) return;
+            sprayCharge = 0;
+            updateHUD();
+            triggerArenaShake();
+            playTone(540, 0.18, "sine", 0.09);
+
+            const rect = arena.getBoundingClientRect();
+            const sx = typeof centerX === "number" ? centerX : rect.width / 2;
+            const sy = typeof centerY === "number" ? centerY : rect.height / 2;
+
+            const wave = document.createElement("div");
+            wave.className = "sanesp-spray-wave";
+            const diameter = Math.max(rect.width, rect.height) * 0.88;
+            wave.style.width = `${diameter}px`;
+            wave.style.height = `${diameter}px`;
+            wave.style.left = `${sx}px`;
+            wave.style.top = `${sy}px`;
+            arena.appendChild(wave);
+            const t = setTimeout(() => wave.remove(), 700);
+            pendingTimeouts.push(t);
+
+            const aliveBugs = bugs.filter(b => b.alive).slice(0, 5);
+            aliveBugs.forEach(b => eliminateBug(b, b.x, b.y, 1.35));
+            statusBanner.textContent = `¡Rociador SANESP activado! Eliminaste ${aliveBugs.length} insectos con bonificación.`;
+        }
+
+        function startGame() {
+            clearTimersAndBugs();
+            score = 0;
+            kills = 0;
+            combo = 1;
+            level = 1;
+            sprayCharge = 0;
+            isPlaying = true;
+            isPaused = false;
+
+            overlay.classList.add("d-none");
+            btnStartLabel.textContent = "Reiniciar";
+            btnPause.disabled = false;
+            btnPauseLabel.textContent = "Pausar";
+            statusBanner.textContent = "¡Operativo infinito iniciado! Sin reloj: encadena bajas y sube tu racha.";
+            updateHUD();
+
+            spawnBug("cucaracha");
+            spawnBug("mosca");
+            spawnBug("arana");
+            spawnBug("mosquito");
+            spawnBug("avispa");
+            spawnBug("escarabajo");
+        }
+
+        function togglePause() {
+            if (!isPlaying) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                btnPauseLabel.textContent = "Reanudar";
+                overlayTitle.textContent = "Partida en pausa";
+                overlayDesc.innerHTML = `Llevas <strong>${score} puntos</strong> y <strong>${kills} eliminados</strong> (Récord: <strong>${bestScore}</strong>). Reanuda cuando quieras.`;
+                btnOverlayPlay.innerHTML = `<i class="bi bi-play-fill me-1"></i> Continuar`;
+                overlay.classList.remove("d-none");
+            } else {
+                btnPauseLabel.textContent = "Pausar";
+                overlay.classList.add("d-none");
+            }
+        }
+
+        function gameLoop() {
+            if (isPlaying && !isPaused) {
+                const rect = arena.getBoundingClientRect();
+                const levelBoost = 1 + (level - 1) * 0.085;
+
+                bugs.forEach(b => {
+                    if (!b.alive) return;
+                    b.step++;
+
+                    const agile = b.typeKey === "mosca" || b.typeKey === "mosquito" || b.typeKey === "avispa";
+                    const turnEvery = agile ? 14 : 30;
+                    const turnAmount = agile ? 2.3 : 1.35;
+                    if (b.step % turnEvery === 0) {
+                        b.angle += (Math.random() - 0.5) * turnAmount;
+                    }
+
+                    const vel = b.spec.speed * speedMultiplier * levelBoost;
+                    b.x += Math.cos(b.angle) * vel;
+                    b.y += Math.sin(b.angle) * vel;
+
+                    const padX = b.spec.width * 0.7;
+                    const padY = b.spec.height * 0.7;
+
+                    if (b.x < padX) { b.x = padX; b.angle = Math.PI - b.angle; }
+                    if (b.x > rect.width - padX) { b.x = rect.width - padX; b.angle = Math.PI - b.angle; }
+                    if (b.y < padY) { b.y = padY; b.angle = -b.angle; }
+                    if (b.y > rect.height - padY) { b.y = rect.height - padY; b.angle = -b.angle; }
+
+                    const deg = (b.angle * 180) / Math.PI;
+                    b.el.style.transform = `translate(${b.x - b.spec.width / 2}px, ${b.y - b.spec.height / 2}px) rotate(${deg.toFixed(1)}deg)`;
+                });
+
+                const targetCount = Math.min(11, 5 + Math.floor(level * 0.7));
+                if (bugs.filter(b => b.alive).length < targetCount && Math.random() < 0.035) {
+                    spawnBug();
+                }
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        btnStart.addEventListener("click", startGame);
+        btnOverlayPlay.addEventListener("click", () => {
+            if (isPlaying && isPaused) {
+                togglePause();
+            } else {
+                startGame();
+            }
+        });
+        btnPause.addEventListener("click", togglePause);
+        btnSpray.addEventListener("click", () => triggerSprayPower());
+
+        window.addEventListener("keydown", (e) => {
+            if (e.code === "Space" && isPlaying && !isPaused && sprayCharge >= SPRAY_GOAL) {
+                e.preventDefault();
+                triggerSprayPower();
+            }
+        });
+
+        btnSound.addEventListener("click", () => {
+            soundEnabled = !soundEnabled;
+            soundIcon.className = soundEnabled ? "bi bi-volume-up-fill" : "bi bi-volume-mute-fill text-danger";
+        });
+
+        diffButtons.forEach(btn => {
+            btn.addEventListener("click", () => {
+                diffButtons.forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                speedMultiplier = Number(btn.dataset.speed || 1);
+            });
+        });
+
+        updateHUD();
+        requestAnimationFrame(gameLoop);
+    });
+</script>
+</body>
+</html>
