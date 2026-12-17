@@ -52,7 +52,7 @@
             height: 100%;
             pointer-events: none;
             z-index: 1;
-            opacity: 0.45;
+            opacity: 0.55;
         }
 
         /* Capa de insectos interactivos 2D */
@@ -594,18 +594,12 @@
     document.addEventListener("DOMContentLoaded", () => {
         const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const isSmallScreen = () => window.innerWidth < 768;
-        const pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-
-        window.addEventListener("pointermove", (e) => {
-            pointer.x = e.clientX;
-            pointer.y = e.clientY;
-        }, { passive: true });
 
         // 1. Animación 2D de entrada al hacer scroll
         const revealElements = document.querySelectorAll(".sanesp-reveal-2d");
 
         function revealVisibleElements() {
-            const triggerBottom = window.innerHeight * 0.92;
+            const triggerBottom = window.innerHeight * 0.95;
             revealElements.forEach((el) => {
                 if (el.classList.contains("is-visible")) return;
                 const rect = el.getBoundingClientRect();
@@ -670,7 +664,7 @@
                 });
             });
 
-            // 4. Parallax 3D sutil en el héroe
+            // 4. Parallax 3D sutil en el héroe (en escritorio)
             const parallaxEls = document.querySelectorAll(".sanesp-3d-parallax");
             window.addEventListener("pointermove", (e) => {
                 if (isSmallScreen()) return;
@@ -683,45 +677,54 @@
             }, { passive: true });
         }
 
-        // 5. Canvas 2D ambiental
+        // 5. Canvas 2D ambiental visible en teléfono y computadora
         const canvas = document.getElementById("sanesp-canvas-2d");
         const ctx = canvas ? canvas.getContext("2d") : null;
         let particles = [];
 
         function resizeCanvas() {
             if (!canvas) return;
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            canvas.width = Math.floor(w * dpr);
+            canvas.height = Math.floor(h * dpr);
+            if (ctx) {
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
         }
 
-        if (canvas && ctx && !prefersReducedMotion) {
+        if (canvas && ctx) {
             resizeCanvas();
             window.addEventListener("resize", resizeCanvas, { passive: true });
 
-            const count = isSmallScreen() ? 14 : 28;
+            const count = isSmallScreen() ? 24 : 36;
             for (let i = 0; i < count; i++) {
                 particles.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
-                    r: 2 + Math.random() * 3,
-                    vx: (Math.random() - 0.5) * 0.45,
-                    vy: (Math.random() - 0.5) * 0.45
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight,
+                    r: isSmallScreen() ? (4.5 + Math.random() * 4) : (3.5 + Math.random() * 4),
+                    vx: (Math.random() - 0.5) * 0.8,
+                    vy: (Math.random() - 0.5) * 0.8
                 });
             }
 
             function drawCanvas2D() {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.fillStyle = "rgba(220, 53, 69, 0.35)";
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                ctx.clearRect(0, 0, w, h);
+
                 particles.forEach((p) => {
                     p.x += p.vx;
                     p.y += p.vy;
-                    if (p.x < 0) p.x = canvas.width;
-                    if (p.x > canvas.width) p.x = 0;
-                    if (p.y < 0) p.y = canvas.height;
-                    if (p.y > canvas.height) p.y = 0;
+                    if (p.x < 0) p.x = w;
+                    if (p.x > w) p.x = 0;
+                    if (p.y < 0) p.y = h;
+                    if (p.y > h) p.y = 0;
 
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(220, 53, 69, 0.5)";
                     ctx.fill();
                 });
                 requestAnimationFrame(drawCanvas2D);
@@ -739,11 +742,11 @@
         const PEST_TEMPLATES = {
             cucaracha: {
                 label: "Cucaracha eliminada por SANESP",
-                w: 52,
-                h: 36,
-                speed: 1.3,
+                w: 54,
+                h: 38,
+                speed: 1.35,
                 svg: `
-                    <svg viewBox="0 0 80 54" width="52" height="36" xmlns="http://www.w3.org/2000/svg">
+                    <svg viewBox="0 0 80 54" width="54" height="38" xmlns="http://www.w3.org/2000/svg">
                         <path class="pest-leg-l" d="M34 22 L18 8 L10 10" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
                         <path class="pest-leg-l" d="M38 27 L16 27 L8 31" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
                         <path class="pest-leg-l" d="M36 33 L20 46 L12 49" stroke="#231712" stroke-width="2.6" fill="none" stroke-linecap="round"/>
@@ -757,13 +760,13 @@
             },
             mosca: {
                 label: "Mosca eliminada por SANESP",
-                w: 44,
-                h: 34,
+                w: 46,
+                h: 36,
                 speed: 2.0,
                 svg: `
-                    <svg viewBox="0 0 72 54" width="44" height="34" xmlns="http://www.w3.org/2000/svg">
-                        <ellipse class="fly-wing" cx="34" cy="14" rx="13" ry="7" fill="rgba(220,240,255,0.85)" stroke="#5c6b73" stroke-width="1.4"/>
-                        <ellipse class="fly-wing" cx="34" cy="40" rx="13" ry="7" fill="rgba(220,240,255,0.85)" stroke="#5c6b73" stroke-width="1.4"/>
+                    <svg viewBox="0 0 72 54" width="46" height="36" xmlns="http://www.w3.org/2000/svg">
+                        <ellipse class="fly-wing" cx="34" cy="14" rx="13" ry="7" fill="rgba(220,240,255,0.9)" stroke="#5c6b73" stroke-width="1.4"/>
+                        <ellipse class="fly-wing" cx="34" cy="40" rx="13" ry="7" fill="rgba(220,240,255,0.9)" stroke="#5c6b73" stroke-width="1.4"/>
                         <ellipse cx="36" cy="27" rx="14" ry="9" fill="#2b2d42" stroke="#111" stroke-width="1.8"/>
                         <circle cx="51" cy="27" r="6.5" fill="#1b1f23"/>
                     </svg>
@@ -771,11 +774,11 @@
             },
             arana: {
                 label: "Araña eliminada por SANESP",
-                w: 50,
-                h: 42,
-                speed: 1.5,
+                w: 52,
+                h: 44,
+                speed: 1.55,
                 svg: `
-                    <svg viewBox="0 0 80 68" width="50" height="42" xmlns="http://www.w3.org/2000/svg">
+                    <svg viewBox="0 0 80 68" width="52" height="44" xmlns="http://www.w3.org/2000/svg">
                         <path class="pest-leg-l" d="M36 26 L16 10 L7 16" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
                         <path class="pest-leg-l" d="M35 37 L13 43 L6 52" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
                         <path class="pest-leg-r" d="M44 26 L64 10 L73 16" stroke="#1c1917" stroke-width="2.4" fill="none" stroke-linecap="round"/>
@@ -806,11 +809,14 @@
             el.style.height = `${tpl.h}px`;
             el.innerHTML = tpl.svg;
 
+            const safeW = Math.max(100, window.innerWidth - tpl.w - 40);
+            const safeH = Math.max(120, window.innerHeight - tpl.h - 210);
+
             const bug = {
                 tpl,
                 el,
-                x: 60 + Math.random() * Math.max(120, window.innerWidth - 140),
-                y: 90 + Math.random() * Math.max(120, window.innerHeight - 200),
+                x: 24 + Math.random() * safeW,
+                y: 90 + Math.random() * safeH,
                 angle: Math.random() * Math.PI * 2,
                 alive: true,
                 step: 0
@@ -864,7 +870,7 @@
         setPestsState(true);
 
         function animatePests() {
-            if (pestsEnabled && !prefersReducedMotion) {
+            if (pestsEnabled) {
                 const w = window.innerWidth;
                 const h = window.innerHeight;
                 pests.forEach((b) => {
@@ -876,10 +882,10 @@
                     b.x += Math.cos(b.angle) * b.tpl.speed;
                     b.y += Math.sin(b.angle) * b.tpl.speed;
 
-                    if (b.x < 30) { b.x = 30; b.angle = Math.PI - b.angle; }
-                    if (b.x > w - b.tpl.w - 30) { b.x = w - b.tpl.w - 30; b.angle = Math.PI - b.angle; }
+                    if (b.x < 16) { b.x = 16; b.angle = Math.PI - b.angle; }
+                    if (b.x > w - b.tpl.w - 16) { b.x = w - b.tpl.w - 16; b.angle = Math.PI - b.angle; }
                     if (b.y < 80) { b.y = 80; b.angle = -b.angle; }
-                    if (b.y > h - b.tpl.h - 110) { b.y = h - b.tpl.h - 110; b.angle = -b.angle; }
+                    if (b.y > h - b.tpl.h - 165) { b.y = h - b.tpl.h - 165; b.angle = -b.angle; }
 
                     const deg = (b.angle * 180) / Math.PI;
                     b.el.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) rotate(${deg.toFixed(1)}deg)`;
